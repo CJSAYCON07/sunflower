@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Growing Pixel Sunflower</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(to bottom, #7ec8e3 0%, #bfe6f5 100%);
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+    }
+
+    .scene {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      display: block;
+    }
+
+    .replay-btn {
+      margin-top: 18px;
+      padding: 10px 20px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #fff;
+      background-color: #5c3317;
+      border: 3px solid #111;
+      box-shadow: 0 4px 0 #111;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .replay-btn:hover {
+      background-color: #70401f;
+    }
+
+    .replay-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #111;
+    }
+
+    .ground {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 14vh;
+      min-height: 70px;
+      background-color: #5d3a1a;
+      border-top: 12px solid #4caf50;
+      box-shadow: inset 0 6px 0 #388e3c;
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <canvas id="flowerCanvas" width="320" height="440"></canvas>
+    <button class="replay-btn" id="replayBtn">Replay Growth</button>
+  </div>
+  <div class="ground"></div>
+
+  <script>
+    const canvas = document.getElementById("flowerCanvas");
+    const ctx = canvas.getContext("2d");
+    const replayBtn = document.getElementById("replayBtn");
+
+    const PIXEL = 20; // Each pixel block is 20x20px (16x22 grid)
+
+    const COLORS = {
+      K: "#111111", // Outline
+      Y: "#FFD700", // Bright yellow petal
+      O: "#E69D00", // Shaded orange-yellow petal
+      B: "#5C3317", // Brown seed head
+      D: "#3B1E08", // Deep seed center
+      G: "#388E3C", // Stem & leaf green
+      L: "#2E7D32", // Darker leaf shadow
+      S: "#8D5524", // Seed shell
+      W: "#FFF8DC"  // Seed stripe
+    };
+
+    // Full bloom sprite (22 rows x 16 cols)
+    const FULL_FLOWER = [
+      "................", // 0
+      "......KKKK......", // 1
+      ".....KYYYYK.....", // 2
+      "...KKYYOOYYKK...", // 3
+      "..KYYYKKKKYYYK..", // 4
+      "..KYYKBDBDKYYK..", // 5
+      ".KYYKBDBDBDKYYK.", // 6
+      ".KYYKDBDBDBKYYK.", // 7
+      "..KYYKBDBDKYYK..", // 8
+      "..KYYYKKKKYYYK..", // 9
+      "...KKYYOOYYKK...", // 10
+      ".....KYYYYK.....", // 11
+      "......KKKK......", // 12
+      ".......KGK......", // 13
+      "....KK.KGK......", // 14
+      "...KGGKKGK......", // 15
+      "...KLGGKGK.KK...", // 16
+      "....KKLKGKKGGK..", // 17
+      ".......KGGGLGK..", // 18
+      ".......KGKLKK...", // 19
+      ".......KGK......", // 20
+      ".......KGK......"  // 21
+    ];
+
+    let startTime = null;
+    let animationId = null;
+
+    function drawPixel(col, row, colorKey, offsetX = 0) {
+      if (!colorKey || colorKey === ".") return;
+      ctx.fillStyle = COLORS[colorKey];
+      ctx.fillRect(
+        Math.round(col * PIXEL + offsetX),
+        row * PIXEL,
+        PIXEL,
+        PIXEL
+      );
+    }
+
+    // Stage 1: Seed drops and settles in the soil (0s - 1.0s)
+    function drawSeedStage(t) {
+      const dropProgress = Math.min(t / 0.6, 1);
+      // Ease-out bounce into ground row 20-21
+      const yOffset = Math.round((1 - dropProgress) * -4);
+      const seedRows = [
+        { r: 19 + yOffset, cols: ".......KK......." },
+        { r: 20 + yOffset, cols: "......KSWK......" },
+        { r: 21 + yOffset, cols: ".......KK......." }
+      ];
+
+      seedRows.forEach(({ r, cols }) => {
+        if (r >= 0 && r < 22) {
+          for (let c = 0; c < 16; c++) {
+            drawPixel(c, r, cols[c]);
+          }
+        }
+      });
+    }
+
+    // Stage 2: Sprout & stem rises with leaves (1.0s - 3.2s)
+    function drawSproutStage(t) {
+      const progress = Math.min((t - 1.0) / 2.2, 1);
+      // Stem grows upward from row 21 up to row 11
+      const topStemRow = Math.round(21 - progress * 10);
+
+      for (let r = 21; r >= topStemRow; r--) {
+        for (let c = 0; c < 16; c++) {
+          const ch = FULL_FLOWER[r][c];
+          // Reveal stem & leaves as height passes each row
+          if (r >= 13) {
+            drawPixel(c, r, ch);
+          }
+        }
+      }
+
+      // Draw closed green bud on top of growing stem
+      const budRows = [
+        { r: topStemRow - 2, cols: ".......KK......." },
+        { r: topStemRow - 1, cols: "......KGGK......" },
+        { r: topStemRow,     cols: "......KLGK......" }
+      ];
+
+      budRows.forEach(({ r, cols }) => {
+        if (r >= 0 && r < 22) {
+          for (let c = 0; c < 16; c++) {
+            drawPixel(c, r, cols[c]);
+          }
+        }
+      });
+    }
+
+    // Stage 3: Bud opens into full sunflower bloom (3.2s - 5.0s)
+    function drawBloomStage(t) {
+      const bloomProgress = Math.min((t - 3.2) / 1.8, 1);
+
+      // Draw full stem & leaves first
+      for (let r = 13; r < 22; r++) {
+        for (let c = 0; c < 16; c++) {
+          drawPixel(c, r, FULL_FLOWER[r][c]);
+        }
+      }
+
+      // Center of flower head is at col 7.5, row 6.5
+      // Expand radius outward from seed center to full petals
+      const maxRadius = 7.5;
+      const currentRadius = 1.8 + bloomProgress * (maxRadius - 1.8);
+
+      for (let r = 0; r <= 12; r++) {
+        for (let c = 0; c < 16; c++) {
+          const ch = FULL_FLOWER[r][c];
+          if (ch === ".") continue;
+
+          const dist = Math.hypot(c - 7.5, r - 6.5);
+          if (dist <= currentRadius) {
+            drawPixel(c, r, ch);
+          }
+        }
+      }
+    }
+
+    // Stage 4: Gentle breeze sway after full bloom (5.0s+)
+    function drawFullSway(t) {
+      const swayTime = t - 5.0;
+      const swayAmount = Math.sin(swayTime * 2.2);
+
+      for (let r = 0; r < 22; r++) {
+        // Upper rows sway more than rooted bottom rows
+        const heightFactor = (21 - r) / 21;
+        const rowShift = Math.round(swayAmount * heightFactor * 6);
+
+        for (let c = 0; c < 16; c++) {
+          drawPixel(c, r, FULL_FLOWER[r][c], rowShift);
+        }
+      }
+    }
+
+    function animate(timestamp) {
+      if (!startTime) startTime = timestamp;
+      const elapsed = (timestamp - startTime) / 1000;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (elapsed < 1.0) {
+        drawSeedStage(elapsed);
+      } else if (elapsed < 3.2) {
+        drawSproutStage(elapsed);
+      } else if (elapsed < 5.0) {
+        drawBloomStage(elapsed);
+      } else {
+        drawFullSway(elapsed);
+      }
+
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function startAnimation() {
+      if (animationId) cancelAnimationFrame(animationId);
+      startTime = null;
+      animationId = requestAnimationFrame(animate);
+    }
+
+    replayBtn.addEventListener("click", startAnimation);
+    startAnimation();
+  </script>
+</body>
+</html>
