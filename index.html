@@ -143,4 +143,262 @@
       { r: 46, c0: 15, c1: 21, top: "M", bot: "G" },
       { r: 47, c0: 14, c1: 25, top: "M", bot: "G" },
       { r: 48, c0: 16, c1: 26, top: "G", bot: "L" },
-      { r: 49, c0: 18, c1:
+      { r: 49, c0: 18, c1: 26, top: "L", bot: "L" },
+      { r: 50, c0: 21, c1: 25, top: "L", bot: "L" }
+    ];
+    leftLeaf.forEach(({ r, c0, c1, top, bot }) => {
+      for (let c = c0; c <= c1; c++) {
+        setPx(c, r, c < (c0 + c1) / 2 ? top : bot);
+      }
+    });
+
+    // Right pointed leaf (rows 49..54, cols 30..41)
+    const rightLeaf = [
+      { r: 49, c0: 33, c1: 39, top: "M", bot: "G" },
+      { r: 50, c0: 30, c1: 41, top: "M", bot: "G" },
+      { r: 51, c0: 30, c1: 40, top: "G", bot: "L" },
+      { r: 52, c0: 31, c1: 38, top: "L", bot: "L" },
+      { r: 53, c0: 33, c1: 36, top: "L", bot: "L" }
+    ];
+    rightLeaf.forEach(({ r, c0, c1, top, bot }) => {
+      for (let c = c0; c <= c1; c++) {
+        setPx(c, r, c > (c0 + c1) / 2 ? top : bot);
+      }
+    });
+
+    // Breeze motion lines around leaves
+    const motionLines = [
+      [10, 44], [11, 45], [12, 45], [13, 46], [14, 46],
+      [11, 49], [12, 49], [14, 50], [15, 50],
+      [42, 51], [41, 52], [40, 53], [39, 54],
+      [43, 53], [42, 54], [41, 55], [40, 56], [38, 57]
+    ];
+    motionLines.forEach(([c, r]) => setPx(c, r, "W"));
+
+    // 2. Flower Head (Center at cx = 27.5, cy = 22.0)
+    const CX = 27.5;
+    const CY = 22.0;
+
+    function drawPetalRing(numPetals, innerR, outerR, halfWidthAngle, angleOffset, isBackRing) {
+      for (let p = 0; p < numPetals; p++) {
+        const baseAngle = (p * 2 * Math.PI) / numPetals + angleOffset;
+        const cosA = Math.cos(baseAngle);
+        const sinA = Math.sin(baseAngle);
+
+        for (let r = 0; r <= 44; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const dx = c - CX;
+            const dy = r - CY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < innerR || dist > outerR) continue;
+
+            // Project point onto petal axis (u = along petal, v = perpendicular)
+            const u = dx * cosA + dy * sinA;
+            const v = -dx * sinA + dy * cosA;
+            if (u < innerR - 1 || u > outerR) continue;
+
+            // Tapered pointed petal profile
+            const t = (u - innerR) / (outerR - innerR);
+            const maxHalfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * (outerR * halfWidthAngle);
+
+            if (Math.abs(v) <= maxHalfW) {
+              const edgeDist = maxHalfW - Math.abs(v);
+              let color = isBackRing ? "A" : "Y";
+
+              if (edgeDist < 0.85 || t > 0.88) {
+                color = "O"; // Crisp amber pixel outline
+              } else if (v < -maxHalfW * 0.28 && t > 0.25 && t < 0.85) {
+                color = isBackRing ? "Y" : "H"; // Sunlit highlight edge
+              } else if (t < 0.22) {
+                color = "A"; // Shaded base near seed disc
+              }
+              setPx(c, r, color);
+            }
+          }
+        }
+      }
+    }
+
+    // Back ring of 16 offset petals + Front ring of 16 primary petals
+    drawPetalRing(16, 10.2, 20.6, 0.21, Math.PI / 16, true);
+    drawPetalRing(16, 10.0, 21.2, 0.20, 0, false);
+
+    // 3. Textured Spiral Seed Disc (radius 10.8)
+    for (let r = 0; r <= 44; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const dx = c - CX;
+        const dy = r - CY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= 10.8) {
+          if (dist > 9.7) {
+            setPx(c, r, "K"); // Dark outline ring
+          } else if (dist > 8.6) {
+            setPx(c, r, "R"); // Warm brown inner rim
+          } else {
+            // Spiral phyllotaxis-inspired pixel seed pattern
+            const angle = Math.atan2(dy, dx);
+            const spiral = Math.sin(dist * 2.3 + angle * 5) + Math.cos(dist * 2.1 - angle * 3);
+            if (spiral > 0.35) {
+              setPx(c, r, "R");
+            } else if (spiral > -0.45) {
+              setPx(c, r, "B");
+            } else {
+              setPx(c, r, "D");
+            }
+          }
+        }
+      }
+    }
+
+    let startTime = null;
+    let animationId = null;
+
+    function drawPixel(col, row, colorKey, offsetX = 0) {
+      if (!colorKey || colorKey === ".") return;
+      ctx.fillStyle = COLORS[colorKey];
+      ctx.fillRect(
+        Math.round(col * PIXEL + offsetX),
+        row * PIXEL,
+        PIXEL,
+        PIXEL
+      );
+    }
+
+    // Stage 1: Striped seed drops into soil (0.0s - 1.0s)
+    function drawSeedStage(t) {
+      const dropProgress = Math.min(t / 0.65, 1);
+      const yOffset = Math.round((1 - dropProgress) * -12);
+
+      const seedSprite = [
+        "..KK..",
+        ".KCCK.",
+        "KSCSCK",
+        "KSCSCK",
+        ".KCCK.",
+        "..KK.."
+      ];
+
+      for (let sr = 0; sr < seedSprite.length; sr++) {
+        for (let sc = 0; sc < 6; sc++) {
+          const ch = seedSprite[sr][sc];
+          if (ch !== ".") {
+            drawPixel(23 + sc, 58 + sr + yOffset, ch);
+          }
+        }
+      }
+    }
+
+    // Stage 2: Curved stem & leaves sprout upward (1.0s - 3.2s)
+    function drawSproutStage(t) {
+      const progress = Math.min((t - 1.0) / 2.2, 1);
+      const topStemRow = Math.round(63 - progress * 24);
+
+      for (let r = ROWS - 1; r >= topStemRow; r--) {
+        if (r >= 41) {
+          for (let c = 0; c < COLS; c++) {
+            if (grid[r][c] !== "W") {
+              drawPixel(c, r, grid[r][c]);
+            }
+          }
+        }
+      }
+
+      // Closed green bud at top of stem
+      const budCol = stemCurve[Math.max(41, Math.min(63, topStemRow))] || 27;
+      const budSprite = [
+        "...KK...",
+        "..KYYK..",
+        ".KMGGMK.",
+        "KMMGGLLK",
+        ".KMGGMK.",
+        "..KLLK.."
+      ];
+
+      for (let br = 0; br < budSprite.length; br++) {
+        for (let bc = 0; bc < 8; bc++) {
+          const ch = budSprite[br][bc];
+          if (ch !== ".") {
+            drawPixel(budCol - 3 + bc, topStemRow - 5 + br, ch);
+          }
+        }
+      }
+    }
+
+    // Stage 3: Radial bloom from spiral center to layered petals (3.2s - 5.2s)
+    function drawBloomStage(t) {
+      const bloomProgress = Math.min((t - 3.2) / 2.0, 1);
+
+      // Draw full stem and leaves
+      for (let r = 41; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] !== "W" || bloomProgress > 0.75) {
+            drawPixel(c, r, grid[r][c]);
+          }
+        }
+      }
+
+      const maxRadius = 22.5;
+      const currentRadius = 4.5 + bloomProgress * (maxRadius - 4.5);
+
+      for (let r = 0; r <= 44; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = grid[r][c];
+          if (ch === ".") continue;
+
+          const dist = Math.hypot(c - CX, r - CY);
+          if (dist <= currentRadius) {
+            drawPixel(c, r, ch);
+          }
+        }
+      }
+    }
+
+    // Stage 4: Gentle breeze sway after full bloom (5.2s+)
+    function drawFullSway(t) {
+      const swayTime = t - 5.2;
+      const swayAmount = Math.sin(swayTime * 2.1);
+
+      for (let r = 0; r < ROWS; r++) {
+        const heightFactor = (ROWS - 1 - r) / (ROWS - 1);
+        const rowShift = Math.round(swayAmount * heightFactor * 8);
+
+        for (let c = 0; c < COLS; c++) {
+          const ch = grid[r][c];
+          // Pulse the breeze motion lines gently with the sway
+          if (ch === "W" && Math.abs(swayAmount) < 0.35) continue;
+          drawPixel(c, r, ch, rowShift);
+        }
+      }
+    }
+
+    function animate(timestamp) {
+      if (!startTime) startTime = timestamp;
+      const elapsed = (timestamp - startTime) / 1000;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (elapsed < 1.0) {
+        drawSeedStage(elapsed);
+      } else if (elapsed < 3.2) {
+        drawSproutStage(elapsed);
+      } else if (elapsed < 5.2) {
+        drawBloomStage(elapsed);
+      } else {
+        drawFullSway(elapsed);
+      }
+
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function startAnimation() {
+      if (animationId) cancelAnimationFrame(animationId);
+      startTime = null;
+      animationId = requestAnimationFrame(animate);
+    }
+
+    replayBtn.addEventListener("click", startAnimation);
+    startAnimation();
+  </script>
+</body>
+</html>
