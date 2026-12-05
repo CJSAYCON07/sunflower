@@ -35,9 +35,8 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       display: block;
-      max-width: 92vw;
-      max-height: calc(100vh - 82px);
-      width: auto;
+      width: min(448px, 92vw, calc((100vh - 90px) * 0.875));
+      aspect-ratio: 448 / 512;
       height: auto;
     }
 
@@ -192,12 +191,10 @@
             const dist = Math.hypot(dx, dy);
             if (dist < innerR || dist > outerR) continue;
 
-            // Project point onto petal axis (u = along petal, v = perpendicular)
             const u = dx * cosA + dy * sinA;
             const v = -dx * sinA + dy * cosA;
             if (u < innerR - 1 || u > outerR) continue;
 
-            // Tapered pointed petal profile
             const t = (u - innerR) / (outerR - innerR);
             const maxHalfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * (outerR * halfWidthAngle);
 
@@ -206,11 +203,11 @@
               let color = isBackRing ? "A" : "Y";
 
               if (edgeDist < 0.85 || t > 0.88) {
-                color = "O"; // Crisp amber pixel outline
+                color = "O";
               } else if (v < -maxHalfW * 0.28 && t > 0.25 && t < 0.85) {
-                color = isBackRing ? "Y" : "H"; // Sunlit highlight edge
+                color = isBackRing ? "Y" : "H";
               } else if (t < 0.22) {
-                color = "A"; // Shaded base near seed disc
+                color = "A";
               }
               setPx(c, r, color);
             }
@@ -232,11 +229,10 @@
 
         if (dist <= 10.8) {
           if (dist > 9.7) {
-            setPx(c, r, "K"); // Dark outline ring
+            setPx(c, r, "K");
           } else if (dist > 8.6) {
-            setPx(c, r, "R"); // Warm brown inner rim
+            setPx(c, r, "R");
           } else {
-            // Spiral phyllotaxis-inspired pixel seed pattern
             const angle = Math.atan2(dy, dx);
             const spiral = Math.sin(dist * 2.3 + angle * 5) + Math.cos(dist * 2.1 - angle * 3);
             if (spiral > 0.35) {
@@ -265,10 +261,10 @@
       );
     }
 
-    // Stage 1: Striped seed drops into soil (0.0s - 1.0s)
+    // Stage 1: Striped seed drops right above the button (0.0s - 1.0s)
     function drawSeedStage(t) {
       const dropProgress = Math.min(t / 0.65, 1);
-      const yOffset = Math.round((1 - dropProgress) * -12);
+      const yOffset = Math.round((1 - dropProgress) * -14);
 
       const seedSprite = [
         "..KK..",
@@ -283,7 +279,7 @@
         for (let sc = 0; sc < 6; sc++) {
           const ch = seedSprite[sr][sc];
           if (ch !== ".") {
-            drawPixel(23 + sc, 58 + sr + yOffset, ch);
+            drawPixel(23 + sc, 57 + sr + yOffset, ch);
           }
         }
       }
@@ -304,7 +300,6 @@
         }
       }
 
-      // Closed green bud at top of stem
       const budCol = stemCurve[Math.max(41, Math.min(63, topStemRow))] || 27;
       const budSprite = [
         "...KK...",
@@ -329,7 +324,6 @@
     function drawBloomStage(t) {
       const bloomProgress = Math.min((t - 3.2) / 2.0, 1);
 
-      // Draw full stem and leaves
       for (let r = 41; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (grid[r][c] !== "W" || bloomProgress > 0.75) {
@@ -365,7 +359,6 @@
 
         for (let c = 0; c < COLS; c++) {
           const ch = grid[r][c];
-          // Pulse the breeze motion lines gently with the sway
           if (ch === "W" && Math.abs(swayAmount) < 0.35) continue;
           drawPixel(c, r, ch, rowShift);
         }
