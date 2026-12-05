@@ -17,7 +17,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(to bottom, #7ec8e3 0%, #bfe6f5 100%);
+      background-color: #2b1407; /* Rich dark espresso backdrop */
       font-family: "Courier New", Courier, monospace;
       overflow: hidden;
     }
@@ -34,31 +34,33 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       display: block;
+      max-width: 92vw;
+      height: auto;
     }
 
     .replay-btn {
-      margin-top: 18px;
-      padding: 10px 20px;
+      margin-top: 14px;
+      padding: 10px 22px;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: bold;
-      letter-spacing: 1px;
+      letter-spacing: 1.5px;
       text-transform: uppercase;
-      color: #fff;
-      background-color: #5c3317;
-      border: 3px solid #111;
-      box-shadow: 0 4px 0 #111;
+      color: #fff3b0;
+      background-color: #4a230b;
+      border: 3px solid #d97706;
+      box-shadow: 0 4px 0 #140802;
       cursor: pointer;
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      transition: transform 0.1s ease, background-color 0.15s ease;
     }
 
     .replay-btn:hover {
-      background-color: #70401f;
+      background-color: #633010;
     }
 
     .replay-btn:active {
       transform: translateY(3px);
-      box-shadow: 0 1px 0 #111;
+      box-shadow: 0 1px 0 #140802;
     }
 
     .ground {
@@ -66,18 +68,18 @@
       bottom: 0;
       left: 0;
       width: 100%;
-      height: 14vh;
-      min-height: 70px;
-      background-color: #5d3a1a;
-      border-top: 12px solid #4caf50;
-      box-shadow: inset 0 6px 0 #388e3c;
+      height: 10vh;
+      min-height: 48px;
+      background-color: #1c0c04;
+      border-top: 6px solid #3f6212;
+      box-shadow: inset 0 4px 0 #263d0b;
       z-index: 1;
     }
   </style>
 </head>
 <body>
   <div class="scene">
-    <canvas id="flowerCanvas" width="320" height="440"></canvas>
+    <canvas id="flowerCanvas" width="448" height="512"></canvas>
     <button class="replay-btn" id="replayBtn">Replay Growth</button>
   </div>
   <div class="ground"></div>
@@ -87,45 +89,166 @@
     const ctx = canvas.getContext("2d");
     const replayBtn = document.getElementById("replayBtn");
 
-    const PIXEL = 20; // Each pixel block is 20x20px (16x22 grid)
+    // 56x64 high-definition pixel grid (8px per pixel block)
+    const COLS = 56;
+    const ROWS = 64;
+    const PIXEL = 8;
 
     const COLORS = {
-      K: "#111111", // Outline
-      Y: "#FFD700", // Bright yellow petal
-      O: "#E69D00", // Shaded orange-yellow petal
-      B: "#5C3317", // Brown seed head
-      D: "#3B1E08", // Deep seed center
-      G: "#388E3C", // Stem & leaf green
-      L: "#2E7D32", // Darker leaf shadow
-      S: "#8D5524", // Seed shell
-      W: "#FFF8DC"  // Seed stripe
+      K: "#1A0B03", // Deep brown outline
+      O: "#C2590A", // Warm amber-orange petal border
+      A: "#E68A00", // Deep golden petal shade
+      Y: "#FFCC00", // Rich sunflower yellow
+      H: "#FFF394", // Bright cream-yellow petal highlight
+      R: "#542208", // Inner seed disc rim
+      B: "#3B1705", // Dark roasted brown seed
+      D: "#240C02", // Deep seed pit texture
+      L: "#1B5E20", // Deep forest green stem/leaf shadow
+      G: "#2E8B37", // Mid leaf & stem green
+      M: "#58B947", // Bright leaf highlight
+      W: "#8CE063", // Breeze motion accent lines
+      S: "#9C612B", // Seed shell
+      C: "#FFF8DC"  // Seed stripe
     };
 
-    // Full bloom sprite (22 rows x 16 cols)
-    const FULL_FLOWER = [
-      "................", // 0
-      "......KKKK......", // 1
-      ".....KYYYYK.....", // 2
-      "...KKYYOOYYKK...", // 3
-      "..KYYYKKKKYYYK..", // 4
-      "..KYYKBDBDKYYK..", // 5
-      ".KYYKBDBDBDKYYK.", // 6
-      ".KYYKDBDBDBKYYK.", // 7
-      "..KYYKBDBDKYYK..", // 8
-      "..KYYYKKKKYYYK..", // 9
-      "...KKYYOOYYKK...", // 10
-      ".....KYYYYK.....", // 11
-      "......KKKK......", // 12
-      ".......KGK......", // 13
-      "....KK.KGK......", // 14
-      "...KGGKKGK......", // 15
-      "...KLGGKGK.KK...", // 16
-      "....KKLKGKKGGK..", // 17
-      ".......KGGGLGK..", // 18
-      ".......KGKLKK...", // 19
-      ".......KGK......", // 20
-      ".......KGK......"  // 21
+    // Procedurally generate the exact 56x64 high-detail sunflower pixel grid
+    const grid = Array.from({ length: ROWS }, () => Array(COLS).fill("."));
+
+    function setPx(c, r, color) {
+      if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
+        grid[r][c] = color;
+      }
+    }
+
+    // 1. Curved green stem & veined leaves (bottom rows 41..63)
+    const stemCurve = {
+      41: 27, 42: 27, 43: 27, 44: 27, 45: 27,
+      46: 28, 47: 28, 48: 28, 49: 28, 50: 28,
+      51: 28, 52: 29, 53: 29, 54: 29, 55: 29,
+      56: 29, 57: 28, 58: 28, 59: 27, 60: 27,
+      61: 26, 62: 25, 63: 25
+    };
+
+    for (let r = 41; r < ROWS; r++) {
+      const sc = stemCurve[r];
+      setPx(sc - 1, r, "L");
+      setPx(sc,     r, "G");
+      setPx(sc + 1, r, "M");
+      setPx(sc + 2, r, "L");
+    }
+
+    // Left pointed leaf (rows 46..51, cols 14..26)
+    const leftLeaf = [
+      { r: 46, c0: 15, c1: 21, top: "M", bot: "G" },
+      { r: 47, c0: 14, c1: 25, top: "M", bot: "G" },
+      { r: 48, c0: 16, c1: 26, top: "G", bot: "L" },
+      { r: 49, c0: 18, c1: 26, top: "L", bot: "L" },
+      { r: 50, c0: 21, c1: 25, top: "L", bot: "L" }
     ];
+    leftLeaf.forEach(({ r, c0, c1, top, bot }) => {
+      for (let c = c0; c <= c1; c++) {
+        setPx(c, r, c < (c0 + c1) / 2 ? top : bot);
+      }
+    });
+
+    // Right pointed leaf (rows 49..54, cols 30..41)
+    const rightLeaf = [
+      { r: 49, c0: 33, c1: 39, top: "M", bot: "G" },
+      { r: 50, c0: 30, c1: 41, top: "M", bot: "G" },
+      { r: 51, c0: 30, c1: 40, top: "G", bot: "L" },
+      { r: 52, c0: 31, c1: 38, top: "L", bot: "L" },
+      { r: 53, c0: 33, c1: 36, top: "L", bot: "L" }
+    ];
+    rightLeaf.forEach(({ r, c0, c1, top, bot }) => {
+      for (let c = c0; c <= c1; c++) {
+        setPx(c, r, c > (c0 + c1) / 2 ? top : bot);
+      }
+    });
+
+    // Breeze motion lines around leaves (matching reference image)
+    const motionLines = [
+      [10, 44], [11, 45], [12, 45], [13, 46], [14, 46],
+      [11, 49], [12, 49], [14, 50], [15, 50],
+      [42, 51], [41, 52], [40, 53], [39, 54],
+      [43, 53], [42, 54], [41, 55], [40, 56], [38, 57]
+    ];
+    motionLines.forEach(([c, r]) => setPx(c, r, "W"));
+
+    // 2. Flower Head (Center at cx = 27.5, cy = 22.0)
+    const CX = 27.5;
+    const CY = 22.0;
+
+    function drawPetalRing(numPetals, innerR, outerR, halfWidthAngle, angleOffset, isBackRing) {
+      for (let p = 0; p < numPetals; p++) {
+        const baseAngle = (p * 2 * Math.PI) / numPetals + angleOffset;
+        const cosA = Math.cos(baseAngle);
+        const sinA = Math.sin(baseAngle);
+
+        for (let r = 0; r <= 44; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const dx = c - CX;
+            const dy = r - CY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < innerR || dist > outerR) continue;
+
+            // Project point onto petal axis (u = along petal, v = perpendicular)
+            const u = dx * cosA + dy * sinA;
+            const v = -dx * sinA + dy * cosA;
+            if (u < innerR - 1 || u > outerR) continue;
+
+            // Tapered pointed petal profile
+            const t = (u - innerR) / (outerR - innerR); // 0 at base, 1 at tip
+            const maxHalfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * (outerR * halfWidthAngle);
+
+            if (Math.abs(v) <= maxHalfW) {
+              const edgeDist = maxHalfW - Math.abs(v);
+              let color = isBackRing ? "A" : "Y";
+
+              if (edgeDist < 0.85 || t > 0.88) {
+                color = isBackRing ? "O" : "O"; // Crisp amber pixel outline
+              } else if (v < -maxHalfW * 0.28 && t > 0.25 && t < 0.85) {
+                color = isBackRing ? "Y" : "H"; // Sunlit highlight edge
+              } else if (t < 0.22) {
+                color = "A"; // Shaded base near seed disc
+              }
+              setPx(c, r, color);
+            }
+          }
+        }
+      }
+    }
+
+    // Back ring of 16 offset petals + Front ring of 16 primary petals
+    drawPetalRing(16, 10.2, 20.6, 0.21, Math.PI / 16, true);
+    drawPetalRing(16, 10.0, 21.2, 0.20, 0, false);
+
+    // 3. Textured Spiral Seed Disc (radius 10.6)
+    for (let r = 0; r <= 44; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const dx = c - CX;
+        const dy = r - CY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= 10.8) {
+          if (dist > 9.7) {
+            setPx(c, r, "K"); // Dark outline ring
+          } else if (dist > 8.6) {
+            setPx(c, r, "R"); // Warm brown inner rim
+          } else {
+            // Spiral phyllotaxis-inspired pixel seed pattern
+            const angle = Math.atan2(dy, dx);
+            const spiral = Math.sin(dist * 2.3 + angle * 5) + Math.cos(dist * 2.1 - angle * 3);
+            if (spiral > 0.35) {
+              setPx(c, r, "R");
+            } else if (spiral > -0.45) {
+              setPx(c, r, "B");
+            } else {
+              setPx(c, r, "D");
+            }
+          }
+        }
+      }
+    }
 
     let startTime = null;
     let animationId = null;
@@ -141,80 +264,88 @@
       );
     }
 
-    // Stage 1: Seed drops and settles in the soil (0s - 1.0s)
+    // Stage 1: Striped seed drops into soil (0.0s - 1.0s)
     function drawSeedStage(t) {
-      const dropProgress = Math.min(t / 0.6, 1);
-      // Ease-out bounce into ground row 20-21
-      const yOffset = Math.round((1 - dropProgress) * -4);
-      const seedRows = [
-        { r: 19 + yOffset, cols: ".......KK......." },
-        { r: 20 + yOffset, cols: "......KSWK......" },
-        { r: 21 + yOffset, cols: ".......KK......." }
+      const dropProgress = Math.min(t / 0.65, 1);
+      const yOffset = Math.round((1 - dropProgress) * -12);
+
+      const seedSprite = [
+        "..KK..",
+        ".KCCK.",
+        "KSCSCK",
+        "KSCSCK",
+        ".KCCK.",
+        "..KK.."
       ];
 
-      seedRows.forEach(({ r, cols }) => {
-        if (r >= 0 && r < 22) {
-          for (let c = 0; c < 16; c++) {
-            drawPixel(c, r, cols[c]);
+      for (let sr = 0; sr < seedSprite.length; sr++) {
+        for (let sc = 0; sc < 6; sc++) {
+          const ch = seedSprite[sr][sc];
+          if (ch !== ".") {
+            drawPixel(23 + sc, 58 + sr + yOffset, ch);
           }
         }
-      });
+      }
     }
 
-    // Stage 2: Sprout & stem rises with leaves (1.0s - 3.2s)
+    // Stage 2: Curved stem & leaves sprout upward (1.0s - 3.2s)
     function drawSproutStage(t) {
       const progress = Math.min((t - 1.0) / 2.2, 1);
-      // Stem grows upward from row 21 up to row 11
-      const topStemRow = Math.round(21 - progress * 10);
+      const topStemRow = Math.round(63 - progress * 24);
 
-      for (let r = 21; r >= topStemRow; r--) {
-        for (let c = 0; c < 16; c++) {
-          const ch = FULL_FLOWER[r][c];
-          // Reveal stem & leaves as height passes each row
-          if (r >= 13) {
-            drawPixel(c, r, ch);
+      for (let r = ROWS - 1; r >= topStemRow; r--) {
+        if (r >= 41) {
+          for (let c = 0; c < COLS; c++) {
+            if (grid[r][c] !== "W") {
+              drawPixel(c, r, grid[r][c]);
+            }
           }
         }
       }
 
-      // Draw closed green bud on top of growing stem
-      const budRows = [
-        { r: topStemRow - 2, cols: ".......KK......." },
-        { r: topStemRow - 1, cols: "......KGGK......" },
-        { r: topStemRow,     cols: "......KLGK......" }
+      // Closed green bud at top of stem
+      const budCol = stemCurve[Math.max(41, Math.min(63, topStemRow))] || 27;
+      const budSprite = [
+        "...KK...",
+        "..KYYK..",
+        ".KMGGMK.",
+        "KMMGGLLK",
+        ".KMGGMK.",
+        "..KLLK.."
       ];
 
-      budRows.forEach(({ r, cols }) => {
-        if (r >= 0 && r < 22) {
-          for (let c = 0; c < 16; c++) {
-            drawPixel(c, r, cols[c]);
+      for (let br = 0; br < budSprite.length; br++) {
+        for (let bc = 0; bc < 8; bc++) {
+          const ch = budSprite[br][bc];
+          if (ch !== ".") {
+            drawPixel(budCol - 3 + bc, topStemRow - 5 + br, ch);
           }
         }
-      });
+      }
     }
 
-    // Stage 3: Bud opens into full sunflower bloom (3.2s - 5.0s)
+    // Stage 3: Radial bloom from spiral center to layered petals (3.2s - 5.2s)
     function drawBloomStage(t) {
-      const bloomProgress = Math.min((t - 3.2) / 1.8, 1);
+      const bloomProgress = Math.min((t - 3.2) / 2.0, 1);
 
-      // Draw full stem & leaves first
-      for (let r = 13; r < 22; r++) {
-        for (let c = 0; c < 16; c++) {
-          drawPixel(c, r, FULL_FLOWER[r][c]);
+      // Draw full stem and leaves
+      for (let r = 41; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] !== "W" || bloomProgress > 0.75) {
+            drawPixel(c, r, grid[r][c]);
+          }
         }
       }
 
-      // Center of flower head is at col 7.5, row 6.5
-      // Expand radius outward from seed center to full petals
-      const maxRadius = 7.5;
-      const currentRadius = 1.8 + bloomProgress * (maxRadius - 1.8);
+      const maxRadius = 22.5;
+      const currentRadius = 4.5 + bloomProgress * (maxRadius - 4.5);
 
-      for (let r = 0; r <= 12; r++) {
-        for (let c = 0; c < 16; c++) {
-          const ch = FULL_FLOWER[r][c];
+      for (let r = 0; r <= 44; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = grid[r][c];
           if (ch === ".") continue;
 
-          const dist = Math.hypot(c - 7.5, r - 6.5);
+          const dist = Math.hypot(c - CX, r - CY);
           if (dist <= currentRadius) {
             drawPixel(c, r, ch);
           }
@@ -222,18 +353,20 @@
       }
     }
 
-    // Stage 4: Gentle breeze sway after full bloom (5.0s+)
+    // Stage 4: Gentle breeze sway after full bloom (5.2s+)
     function drawFullSway(t) {
-      const swayTime = t - 5.0;
-      const swayAmount = Math.sin(swayTime * 2.2);
+      const swayTime = t - 5.2;
+      const swayAmount = Math.sin(swayTime * 2.1);
 
-      for (let r = 0; r < 22; r++) {
-        // Upper rows sway more than rooted bottom rows
-        const heightFactor = (21 - r) / 21;
-        const rowShift = Math.round(swayAmount * heightFactor * 6);
+      for (let r = 0; r < ROWS; r++) {
+        const heightFactor = (ROWS - 1 - r) / (ROWS - 1);
+        const rowShift = Math.round(swayAmount * heightFactor * 8);
 
-        for (let c = 0; c < 16; c++) {
-          drawPixel(c, r, FULL_FLOWER[r][c], rowShift);
+        for (let c = 0; c < COLS; c++) {
+          const ch = grid[r][c];
+          // Pulse the breeze motion lines gently with the sway
+          if (ch === "W" && Math.abs(swayAmount) < 0.35) continue;
+          drawPixel(c, r, ch, rowShift);
         }
       }
     }
@@ -248,7 +381,7 @@
         drawSeedStage(elapsed);
       } else if (elapsed < 3.2) {
         drawSproutStage(elapsed);
-      } else if (elapsed < 5.0) {
+      } else if (elapsed < 5.2) {
         drawBloomStage(elapsed);
       } else {
         drawFullSway(elapsed);
